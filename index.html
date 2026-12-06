@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Plinko Legion · playtest</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #18101a; color: #f4e4c1; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  main { min-height: 100%; display: grid; place-items: center; }
+  form { background: #f2c39a; color: #5a2a14; border: 4px solid #71413b; box-shadow: 0 0 0 4px #18101a, 6px 6px 0 4px #00000066; padding: 22px 26px; width: min(320px, 86vw); image-rendering: pixelated; }
+  h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; }
+  p { margin: 0 0 14px; color: #7a4a2a; font-size: 13px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 3px solid #18101a; background: #fff4dc; color: #18101a; }
+  button { margin-top: 12px; width: 100%; padding: 8px; font: inherit; font-weight: bold; letter-spacing: 1px; border: 3px solid #18101a; background: #efcd4d; color: #5a2a14; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #msg { min-height: 1.4em; margin: 10px 0 0; color: #9a1a1a; }
+  #forget { display: block; margin-top: 10px; color: #7a4a2a; font-size: 12px; }
+  #forget[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <form id="gate" autocomplete="off">
+    <h1>Plinko Legion</h1>
+    <p>Playtest build. Enter the password to play.</p>
+    <input id="pw" type="password" placeholder="password" autofocus>
+    <button id="go" type="submit">PLAY</button>
+    <div id="msg" role="status"></div>
+    <a id="forget" href="#" hidden>Lock this device again</a>
+  </form>
+</main>
+<script>
+// The game is stored encrypted in payload.bin (AES-256-GCM, key from the
+// password with PBKDF2-SHA256). After a correct password the files are
+// unpacked into this browser's Cache Storage and sw.js serves them under app/.
+const BUILD = '2779cc08749b';
+const ITER = 600000;
+const CACHE = `plinko-${BUILD}`;
+const $ = (id) => document.getElementById(id);
+const say = (t, ok) => { $('msg').textContent = t; $('msg').style.color = ok ? '#2a5a2a' : '#9a1a1a'; };
+
+async function unlocked() {
+  if (!(await caches.has(CACHE))) return false;
+  return !!(await (await caches.open(CACHE)).match(new URL('app/index.html', location.href).href));
+}
+async function play() {
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  location.href = 'app/index.html#game';
+}
+async function unpack(password) {
+  const bin = new Uint8Array(await (await fetch(`payload.bin?b=${BUILD}`, { cache: 'no-store' })).arrayBuffer());
+  const salt = bin.slice(0, 16), iv = bin.slice(16, 28), data = bin.slice(28);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data); } catch { return false; }
+  const json = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const { files, types } = JSON.parse(json);
+  for (const k of await caches.keys()) if (k.startsWith('plinko-')) await caches.delete(k);
+  const cache = await caches.open(CACHE);
+  for (const [path, b64] of Object.entries(files)) {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const ext = path.slice(path.lastIndexOf('.'));
+    await cache.put(new URL(`app/${path}`, location.href).href, new Response(bytes, { headers: { 'content-type': types[ext] ?? 'application/octet-stream' } }));
+  }
+  return true;
+}
+
+if (!('serviceWorker' in navigator) || !window.caches || !window.DecompressionStream) {
+  say('This browser is too old for the playtest. Try a current Chrome, Edge, Firefox or Safari.');
+  $('go').disabled = true;
+} else {
+  unlocked().then((ok) => { if (ok) { say('Unlocked on this device. Starting…', true); $('forget').hidden = false; play(); } });
+}
+$('gate').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('go').disabled = true; say('Checking…', true);
+  try {
+    if (await unpack($('pw').value)) { say('Unlocked. Starting…', true); await play(); }
+    else { say('Wrong password.'); $('go').disabled = false; $('pw').select(); }
+  } catch (err) { say(`Could not start: ${err.message}`); $('go').disabled = false; }
+});
+$('forget').addEventListener('click', async (e) => {
+  e.preventDefault();
+  for (const k of await caches.keys()) if (k.startsWith('plinko-')) await caches.delete(k);
+  location.replace(location.pathname);
+});
+</script>
+</body>
+</html>
