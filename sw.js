@@ -1,7 +1,7 @@
 // Serves the unlocked playtest from Cache Storage. The gate page (index.html)
 // decrypts payload.bin and puts every file under app/; this worker answers
 // requests for app/... from that cache, or sends the visitor back to the gate.
-const BUILD = 'd64e2c6e5518';
+const BUILD = '5a9e8e8484e3';
 const CACHE = `plinko-${BUILD}`;
 
 self.addEventListener('install', () => self.skipWaiting());
