@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#18101a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Plinko Legion">
 <title>Plinko Legion · playtest</title>
 <style>
   html, body { margin: 0; height: 100%; background: #18101a; color: #f4e4c1; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; }
@@ -34,7 +39,7 @@
 // The game is stored encrypted in payload.bin (AES-256-GCM, key from the
 // password with PBKDF2-SHA256). After a correct password the files are
 // unpacked into this browser's Cache Storage and sw.js serves them under app/.
-const BUILD = 'fdfbaa2e5998';
+const BUILD = 'a1858866a3b9';
 const ITER = 600000;
 const CACHE = `plinko-${BUILD}`;
 const $ = (id) => document.getElementById(id);
@@ -45,7 +50,7 @@ async function unlocked() {
   return !!(await (await caches.open(CACHE)).match(new URL('app/index.html', location.href).href));
 }
 async function play() {
-  await navigator.serviceWorker.register('sw.js');
+  try { await navigator.serviceWorker.register('sw.js'); } catch {} // offline: the worker from the last visit carries on
   await navigator.serviceWorker.ready;
   location.href = 'app/index.html#game';
 }
