@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Plinko Legion">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Plinko Legion · playtest</title>
 <style>
   html, body { margin: 0; height: 100%; background: #18101a; color: #f4e4c1; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; }
@@ -39,7 +42,7 @@
 // The game is stored encrypted in payload.bin (AES-256-GCM, key from the
 // password with PBKDF2-SHA256). After a correct password the files are
 // unpacked into this browser's Cache Storage and sw.js serves them under app/.
-const BUILD = '00eacefc0193';
+const BUILD = '5bc4098e3890';
 const ITER = 600000;
 const CACHE = `plinko-${BUILD}`;
 const $ = (id) => document.getElementById(id);
