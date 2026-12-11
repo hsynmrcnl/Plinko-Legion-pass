@@ -3,7 +3,7 @@
 // requests for app/... from that cache, or sends the visitor back to the gate.
 // Offline (proposal 19): the gate page and three.js from the CDN are kept in
 // their own cache, so an unlocked device can start the game without a network.
-const BUILD = '533390c142df';
+const BUILD = '00eacefc0193';
 const CACHE = `plinko-${BUILD}`;
 const SHELL = 'legion-shell'; // not cleared by unlocking: nothing in it comes from the payload
 
