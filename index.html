@@ -25,14 +25,18 @@
   #msg { min-height: 1.4em; margin: 10px 0 0; color: #9a1a1a; }
   #forget { display: block; margin-top: 10px; color: #7a4a2a; font-size: 12px; }
   #forget[hidden] { display: none; }
+  #keep { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; cursor: pointer; }
+  #keep input { width: auto; margin: 0; }
 </style>
 </head>
 <body>
 <main>
-  <form id="gate" autocomplete="off">
+  <form id="gate" action="#" method="post">
     <h1>Plinko Legion</h1>
     <p>Playtest build. Enter the password to play.</p>
-    <input id="pw" type="password" placeholder="password" autofocus>
+    <input name="username" autocomplete="username" value="playtest" hidden readonly>
+    <input id="pw" name="password" type="password" autocomplete="current-password" placeholder="password" autofocus>
+    <label id="keep"><input id="remember" type="checkbox" checked> Remember on this device</label>
     <button id="go" type="submit">PLAY</button>
     <div id="msg" role="status"></div>
     <a id="forget" href="#" hidden>Lock this device again</a>
@@ -42,10 +46,15 @@
 // The game is stored encrypted in payload.bin (AES-256-GCM, key from the
 // password with PBKDF2-SHA256). After a correct password the files are
 // unpacked into this browser's Cache Storage and sw.js serves them under app/.
-const BUILD = '116b9f2e690f';
+// "Remember on this device" keeps the password in this browser's localStorage, so a
+// new build unlocks by itself; "Lock this device again" (index.html#lock keeps the gate open for it) forgets it.
+const BUILD = '7bf5080181eb';
 const ITER = 600000;
 const CACHE = `plinko-${BUILD}`;
 const $ = (id) => document.getElementById(id);
+const SAVED = 'plinko-pass';
+const saved = () => { try { return localStorage.getItem(SAVED); } catch { return null; } };
+const remember = (pw) => { try { if (pw) localStorage.setItem(SAVED, pw); else localStorage.removeItem(SAVED); } catch {} };
 const say = (t, ok) => { $('msg').textContent = t; $('msg').style.color = ok ? '#2a5a2a' : '#9a1a1a'; };
 
 async function unlocked() {
@@ -80,18 +89,30 @@ if (!('serviceWorker' in navigator) || !window.caches || !window.DecompressionSt
   say('This browser is too old for the playtest. Try a current Chrome, Edge, Firefox or Safari.');
   $('go').disabled = true;
 } else {
-  unlocked().then((ok) => { if (ok) { say('Unlocked on this device. Starting…', true); $('forget').hidden = false; play(); } });
+  (async () => {
+    if (location.hash === '#lock') { $('forget').hidden = !(await unlocked() || saved()); say($('forget').hidden ? 'This device is locked.' : 'Unlocked on this device.', true); return; } // index.html#lock: stay here to lock
+    if (await unlocked()) { say('Unlocked on this device. Starting…', true); $('forget').hidden = false; return play(); }
+    const pw = saved();
+    if (!pw) return;
+    $('go').disabled = true; $('forget').hidden = false; say('New build. Unlocking with the saved password…', true);
+    try {
+      if (await unpack(pw)) { say('Unlocked. Starting…', true); return play(); }
+      remember(null); say('The password has changed. Enter the new one.'); // the saved one no longer opens it
+    } catch (err) { say(`Could not start: ${err.message}`); }
+    $('go').disabled = false;
+  })();
 }
 $('gate').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('go').disabled = true; say('Checking…', true);
   try {
-    if (await unpack($('pw').value)) { say('Unlocked. Starting…', true); await play(); }
+    if (await unpack($('pw').value)) { remember($('remember').checked ? $('pw').value : null); say('Unlocked. Starting…', true); await play(); }
     else { say('Wrong password.'); $('go').disabled = false; $('pw').select(); }
   } catch (err) { say(`Could not start: ${err.message}`); $('go').disabled = false; }
 });
 $('forget').addEventListener('click', async (e) => {
   e.preventDefault();
+  remember(null);
   for (const k of await caches.keys()) if (k.startsWith('plinko-')) await caches.delete(k);
   location.replace(location.pathname);
 });
