@@ -4,7 +4,7 @@
 // Offline (proposal 19): the gate page and three.js from the CDN are kept in
 // their own cache, so an unlocked device can start the game without a network.
 // The home-screen icons and the manifest are kept the same way.
-const BUILD = '36aa72caee0a';
+const BUILD = '9bc3a159093e';
 const CACHE = `plinko-${BUILD}`;
 const SHELL = 'legion-shell'; // not cleared by unlocking: nothing in it comes from the payload
 
